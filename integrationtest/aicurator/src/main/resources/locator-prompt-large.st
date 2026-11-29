@@ -31,7 +31,7 @@ Follow these steps to resolve the issue:
 
 Return the following attributes in the response:
 1. "explanation": A brief explanation of the changes and reasoning.
-2. "locator": The new, working locator you've created. Use the format "By.<locatorType>(<locatorValue>)".
+2. "locator": The new, working locator you've created. Use the format By.<locatorType>("<locatorValue>") with a quoted value, e.g. By.xpath("//button[@type='submit']").
 3. "pageSourceCode": The updated page source code with the new locator.
 
 {format}

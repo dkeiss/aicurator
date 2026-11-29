@@ -167,12 +167,11 @@ public class ReservationAPISteps extends AbstractSteps {
     @Then("there are {int} updates available")
     public void thereAreUpdatesAvailable(int updates) throws IOException {
         InputStream reservationUpdates = scenarioStore.getReservationUpdates();
-        BufferedReader reader = new BufferedReader(new InputStreamReader(reservationUpdates));
-        int count = 0;
-        while (reader.readLine() != null) {
-            count++;
+        long count;
+        try (BufferedReader reader = new BufferedReader(new InputStreamReader(reservationUpdates))) {
+            count = reader.lines().count();
         }
 
-        assertThat("The number of updates should be " + updates, count, equalTo(updates));
+        assertThat("The number of updates should be " + updates, count, equalTo((long) updates));
     }
 }

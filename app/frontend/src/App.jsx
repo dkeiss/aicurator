@@ -1,5 +1,5 @@
 import React, {Component} from "react";
-import {Link, Route, Routes} from "react-router-dom";
+import {Link, Route, Routes} from "react-router";
 import "bootstrap/dist/css/bootstrap.min.css";
 import "./App.css";
 

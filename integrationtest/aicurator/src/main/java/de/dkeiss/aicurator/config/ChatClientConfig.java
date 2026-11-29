@@ -1,117 +1,94 @@
 package de.dkeiss.aicurator.config;
 
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.ai.anthropic.AnthropicChatModel;
 import org.springframework.ai.anthropic.AnthropicChatOptions;
-import org.springframework.ai.anthropic.api.AnthropicApi;
+import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.ai.mistralai.MistralAiChatModel;
 import org.springframework.ai.mistralai.MistralAiChatOptions;
 import org.springframework.ai.mistralai.api.MistralAiApi;
 import org.springframework.ai.openai.OpenAiChatModel;
 import org.springframework.ai.openai.OpenAiChatOptions;
-import org.springframework.ai.openai.api.OpenAiApi;
-import org.springframework.ai.openai.api.ResponseFormat;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Profile;
-import org.springframework.http.HttpHeaders;
-import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.http.client.BufferingClientHttpRequestFactory;
-import org.springframework.http.client.ClientHttpRequestFactory;
-import org.springframework.http.client.ClientHttpRequestInterceptor;
 import org.springframework.http.client.SimpleClientHttpRequestFactory;
-import org.springframework.util.StreamUtils;
 import org.springframework.web.client.RestClient;
 
-import java.nio.charset.StandardCharsets;
-import java.util.Map;
+import java.time.Duration;
 
-import static io.cucumber.core.options.RuntimeOptions.defaultOptions;
-import static org.springframework.ai.anthropic.api.AnthropicApi.ChatModel.CLAUDE_3_7_SONNET;
-import static org.springframework.ai.mistralai.api.MistralAiApi.ChatModel.*;
-import static org.springframework.ai.openai.api.OpenAiApi.ChatModel.GPT_5;
-import static org.springframework.ai.openai.api.ResponseFormat.Type.JSON_SCHEMA;
-import static org.springframework.http.HttpHeaders.ACCEPT_ENCODING;
-
+/**
+ * One {@link ChatClient} per LLM provider, selected via Spring profile ({@code -Dspring.profiles.active=...}).
+ * API keys come from the environment; the standard SDK variable wins, the legacy name is the fallback.
+ */
+@Slf4j
 @Configuration
 public class ChatClientConfig {
+
+    static final String MISSING_KEY = "missing-api-key";
+
+    static final String CLAUDE_MODEL = "claude-sonnet-5-5";
+    static final String OPENAI_MODEL = "gpt-5.4-mini";
+    static final String MISTRAL_MODEL = "codestral-latest";
+    static final String LOCAL_MISTRAL_MODEL = "mistralai/codestral-22b-v0.1";
+
+    private static final String LOCATOR_SCHEMA = """
+            {
+              "type": "object",
+              "properties": {
+                "pageSourceCode": { "type": "string" },
+                "explanation": { "type": "string" },
+                "locator": { "type": "string" }
+              },
+              "required": ["pageSourceCode", "explanation", "locator"],
+              "additionalProperties": false
+            }
+            """;
 
     @Bean
     @Profile({"default", "claude"})
     public ChatClient claude() {
+        // Claude 5.5 models reject any non-default temperature (HTTP 400), so none is set. Adaptive thinking counts
+        // against max-tokens, hence the generous cap.
         AnthropicChatOptions chatOptions = AnthropicChatOptions.builder()
-                .model(CLAUDE_3_7_SONNET)
-                .maxTokens(4000)
-                .temperature(0.4)
+                .apiKey(apiKey("ANTHROPIC_API_KEY", "ANTHROPIC_KEY"))
+                .model(CLAUDE_MODEL)
+                .maxTokens(16000)
+                .timeout(Duration.ofMinutes(5))
                 .build();
-        AnthropicChatModel chatModel = AnthropicChatModel.builder()
-                .anthropicApi(AnthropicApi.builder()
-                        .apiKey(System.getenv("ANTHROPIC_KEY"))
-                        .build())
-                .defaultOptions(chatOptions)
-                .build();
-        return ChatClient.builder(chatModel).build();
+        return ChatClient.create(AnthropicChatModel.builder().options(chatOptions).build());
     }
 
     @Bean
     @Profile({"chatgpt"})
     public ChatClient chatgpt() {
+        // GPT-5 family: temperature is locked to the API default, max_completion_tokens covers reasoning tokens too.
         OpenAiChatOptions chatOptions = OpenAiChatOptions.builder()
-                .model(GPT_5)
-                .maxCompletionTokens(4000)
-                .responseFormat(ResponseFormat.builder()
-                        .type(JSON_SCHEMA)
-                        .jsonSchema("""
-                                    {
-                                   "type": "object",
-                                   "properties": {
-                                     "pageSourceCode": {
-                                       "type": "string"
-                                     },
-                                     "explanation": {
-                                       "type": "string"
-                                     },
-                                     "locator": {
-                                       "type": "string"
-                                     }
-                                   },
-                                   "required": ["pageSourceCode", "explanation", "locator"],
-                                   "additionalProperties": false
-                                 }
-                                """)
-                        .build())
-                .streamUsage(false)
-                .httpHeaders(Map.of(ACCEPT_ENCODING, "gzip, deflate"))
+                .apiKey(apiKey("OPENAI_API_KEY", "OPENAI_KEY", "CHATGPT_KEY"))
+                .model(OPENAI_MODEL)
+                .maxCompletionTokens(8000)
+                .outputSchema(LOCATOR_SCHEMA)
                 .build();
-        OpenAiChatModel chatModel = OpenAiChatModel.builder()
-                .openAiApi(OpenAiApi.builder()
-                        .apiKey(System.getenv("CHATGPT_KEY"))
-                        .build())
-                .defaultOptions(chatOptions)
-                .build();
-        return ChatClient.builder(chatModel).build();
+        return ChatClient.create(OpenAiChatModel.builder().options(chatOptions).build());
     }
 
     @Bean
     @Profile({"mistral"})
     public ChatClient mistral() {
         MistralAiChatOptions chatOptions = MistralAiChatOptions.builder()
-                .model(CODESTRAL)
+                .model(MISTRAL_MODEL)
                 .maxTokens(4000)
                 .temperature(0.4)
                 .build();
-
         MistralAiChatModel chatModel = MistralAiChatModel.builder()
                 .mistralAiApi(MistralAiApi.builder()
-                        .apiKey(System.getenv("MISTRAL_KEY"))
-                        .restClientBuilder(RestClient.builder()
-                                .requestFactory(new BufferingClientHttpRequestFactory(new SimpleClientHttpRequestFactory())))
+                        .apiKey(apiKey("MISTRAL_API_KEY", "MISTRAL_KEY"))
+                        .restClientBuilder(bufferingRestClient())
                         .build())
-                .defaultOptions(chatOptions)
+                .options(chatOptions)
                 .build();
-
-        return ChatClient.builder(chatModel).build();
+        return ChatClient.create(chatModel);
     }
 
     /*
@@ -121,21 +98,35 @@ public class ChatClientConfig {
     @Profile({"local-mistral"})
     public ChatClient localMistral() {
         MistralAiChatOptions chatOptions = MistralAiChatOptions.builder()
-                .model("mistralai/codestral-22b-v0.1")
+                .model(LOCAL_MISTRAL_MODEL)
                 .temperature(0.4)
                 .build();
-
         MistralAiChatModel chatModel = MistralAiChatModel.builder()
                 .mistralAiApi(MistralAiApi.builder()
                         .baseUrl("http://localhost:1234")
                         .apiKey("1234")
-                        .restClientBuilder(RestClient.builder()
-                                .requestFactory(new BufferingClientHttpRequestFactory(new SimpleClientHttpRequestFactory())))
+                        .restClientBuilder(bufferingRestClient())
                         .build())
-                .defaultOptions(chatOptions)
+                .options(chatOptions)
                 .build();
+        return ChatClient.create(chatModel);
+    }
 
-        return ChatClient.builder(chatModel).build();
+    private static RestClient.Builder bufferingRestClient() {
+        return RestClient.builder()
+                .requestFactory(new BufferingClientHttpRequestFactory(new SimpleClientHttpRequestFactory()));
+    }
+
+    static String apiKey(String... envNames) {
+        for (String envName : envNames) {
+            String value = System.getenv(envName);
+            if (value != null && !value.isBlank()) {
+                return value;
+            }
+        }
+        // Do not fail the context: Healenium runs and the non-healing scenarios never call the LLM.
+        log.warn("No API key set, expected one of the environment variables {}", String.join(", ", envNames));
+        return MISSING_KEY;
     }
 
 }

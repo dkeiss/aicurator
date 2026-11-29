@@ -1,7 +1,7 @@
 import React from "react";
 import { useForm } from "react-hook-form";
 import { withReservation } from "./WithReservation";
-import { Navigate } from "react-router-dom";
+import { Navigate } from "react-router";
 import { withRouter } from "../../common/WithRouter";
 
 const ReservationV2 = ({

@@ -1,7 +1,8 @@
 import axios from "axios";
+import {API_BASE_URL} from "./ApiConfig";
 import authHeader from "./AuthHeader";
 
-const API_URL = "http://localhost:8080/api/reservations";
+const API_URL = `${API_BASE_URL}/api/reservations`;
 const CONFIG = {
     headers: authHeader()
 }

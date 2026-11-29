@@ -6,7 +6,7 @@
     <parent>
         <groupId>org.springframework.boot</groupId>
         <artifactId>spring-boot-starter-parent</artifactId>
-        <version>3.5.8</version>
+        <version>4.2.0</version>
         <relativePath/>
     </parent>
 
@@ -21,14 +21,14 @@
     <properties>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <project.reporting.outputEncoding>UTF-8</project.reporting.outputEncoding>
-        <java.version>21</java.version>
+        <java.version>25</java.version>
 
-        <cucumber.version>7.33.0</cucumber.version>
-        <selenium-java.version>4.39.0</selenium-java.version>
-        <lombok.version>1.18.42</lombok.version>
-        <jsoup.version>1.21.2</jsoup.version>
-        <maven-compiler-plugin.version>3.14.1</maven-compiler-plugin.version>
-        <spring-ai-bom.version>1.1.0</spring-ai-bom.version>
+        <cucumber.version>8.1.0</cucumber.version>
+        <selenium.version>4.54.0</selenium.version>
+        <lombok.version>1.18.48</lombok.version>
+        <jsoup.version>1.24.1</jsoup.version>
+        <maven-compiler-plugin.version>3.16.0</maven-compiler-plugin.version>
+        <spring-ai-bom.version>2.1.0</spring-ai-bom.version>
     </properties>
 
     <dependencyManagement>
@@ -51,8 +51,12 @@
         </dependency>
         <dependency>
             <groupId>io.cucumber</groupId>
-            <artifactId>cucumber-junit</artifactId>
+            <artifactId>cucumber-junit-platform-engine</artifactId>
             <version>${cucumber.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>org.junit.platform</groupId>
+            <artifactId>junit-platform-suite</artifactId>
         </dependency>
         <dependency>
             <groupId>io.cucumber</groupId>
@@ -66,7 +70,7 @@
         <dependency>
             <groupId>org.seleniumhq.selenium</groupId>
             <artifactId>selenium-java</artifactId>
-            <version>${selenium-java.version}</version>
+            <version>${selenium.version}</version>
         </dependency>
         <dependency>
             <groupId>org.projectlombok</groupId>

@@ -8,9 +8,7 @@ import io.cucumber.java.en.When;
 import java.util.List;
 import java.util.Map;
 
-import static org.assertj.core.api.AssertionsForClassTypes.assertThat;
-import static org.junit.Assert.assertFalse;
-import static org.junit.Assert.assertTrue;
+import static org.assertj.core.api.Assertions.assertThat;
 
 public class ReservationSteps extends AbstractSteps {
 
@@ -42,13 +40,13 @@ public class ReservationSteps extends AbstractSteps {
     @Then("the reserve option is visible")
     public void reserveOptionIsVisible() {
         ReservationPage reservationPage = expectPage(ReservationPage.class);
-        assertTrue(reservationPage.reverseButtonIsDisplayed());
+        assertThat(reservationPage.reverseButtonIsDisplayed()).isTrue();
     }
 
     @Then("the reserve option is invisible")
     public void reserveOptionIsInvisible() {
         ReservationPage reservationPage = expectPage(ReservationPage.class);
-        assertFalse(reservationPage.reverseButtonIsDisplayed());
+        assertThat(reservationPage.reverseButtonIsDisplayed()).isFalse();
     }
 
     @Then("the reservation is shown in the list")
@@ -69,7 +67,7 @@ public class ReservationSteps extends AbstractSteps {
     public void joinOptionIsInvisible() {
         ReservationPage reservationPage = expectPage(ReservationPage.class);
         Long id = scenarioStore.getReservation().id();
-        assertFalse(reservationPage.joinButtonExists(id));
+        assertThat(reservationPage.joinButtonExists(id)).isFalse();
     }
 
     @Then("the current user is added to the participants")

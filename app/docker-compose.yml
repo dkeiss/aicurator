@@ -1,16 +1,26 @@
+# Demo stack: `docker compose up --build -d` from this directory (Docker Desktop / Docker Engine).
+# Needs the JWT key pair in ./secrets (see readme). Host ports are overridable when 8080/3000 are taken:
+#   BACKEND_PORT=18080 FRONTEND_PORT=13000 docker compose up --build -d
+# (then pass -Dtaxi-share.url / -Dtaxi-share.frontend.url to the test run).
 services:
   backend:
     build: ./backend
     ports:
-      - "8080:8080"
+      - "${BACKEND_PORT:-8080}:8080"
     environment:
       JWT_PRIVATE_KEY: file:/run/secrets/app.key
       JWT_PUBLIC_KEY: file:/run/secrets/app.pub
+      CORS_ALLOWED_ORIGINS: http://localhost:${FRONTEND_PORT:-3000}
     volumes:
       - ./secrets/app.key:/run/secrets/app.key:ro
       - ./secrets/app.pub:/run/secrets/app.pub:ro
 
   frontend:
-    build: ./frontend
+    build:
+      context: ./frontend
+      args:
+        VITE_API_URL: http://localhost:${BACKEND_PORT:-8080}
     ports:
-      - "3000:3000"
+      - "${FRONTEND_PORT:-3000}:3000"
+    depends_on:
+      - backend
