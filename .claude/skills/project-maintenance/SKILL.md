@@ -182,7 +182,12 @@ Tear down afterwards: `docker compose down` in `app` and `docker compose -p aicu
 
 One Conventional Commit summarising bumps, Sonar fixes and verification results (`chore(maintenance): …`). Stage
 explicit paths (never `app/secrets`, `node_modules`, `target`, `dist`). Then push the branch and open a PR:
-`gh pr create --base master --title "chore(maintenance): …"`. The only CI (`azure-pipelines.yml`) builds the backend
-image; merging stays with the user unless they asked for it.
+`gh pr create --base master --title "chore(maintenance): …"`, then `gh pr checks --watch`. CI is GitHub Actions only
+([.github/workflows/ci.yml](../../../.github/workflows/ci.yml): Maven verify on JDK 25, frontend build, both Docker
+images); it does not run the live suite, so Phase 6 stays a local gate. Merge (`gh pr merge --squash --delete-branch`)
+only on green checks and only when the user asked for it.
+
+When bumping versions, also bump the action majors in `ci.yml` (`gh api repos/<owner>/<action>/releases/latest
+--jq .tag_name`) and keep `java-version` / `node-version` in line with Phases 1–3.
 
 Update this skill and its references whenever a phase cost time because of something not written here.
