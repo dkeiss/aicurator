@@ -32,6 +32,7 @@ import org.springframework.web.cors.CorsConfiguration;
 
 import java.security.interfaces.RSAPrivateKey;
 import java.security.interfaces.RSAPublicKey;
+import java.util.List;
 
 @Configuration
 public class SecurityConfiguration {
@@ -42,22 +43,26 @@ public class SecurityConfiguration {
     @Value("${jwt.private.key}")
     private RSAPrivateKey priv;
 
+    @Value("${cors.allowed-origins}")
+    private List<String> allowedOrigins;
+
     @Bean
     public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
         http
                 .authorizeHttpRequests(authorize ->
                         authorize.requestMatchers("/api/auth/**").permitAll()
                                 .anyRequest().authenticated())
-                .csrf(csrf -> csrf.ignoringRequestMatchers("/api/**"))
+                // Stateless bearer-token API (no session, no auth cookie): there is nothing a forged cross-site
+                // request could ride on, so CSRF tokens are not required for /api/**.
+                .csrf(csrf -> csrf.ignoringRequestMatchers("/api/**")) // NOSONAR java:S4502 stateless JWT API
                 .cors(httpSecurityCorsConfigurer -> httpSecurityCorsConfigurer.configurationSource(request -> {
                     CorsConfiguration cors = new CorsConfiguration();
-                    cors.addAllowedOrigin("http://localhost:3000");
+                    cors.setAllowedOrigins(allowedOrigins);
                     cors.addAllowedMethod("*");
                     cors.addAllowedHeader("*");
                     cors.setAllowCredentials(true);
                     return cors;
                 }))
-                .httpBasic(Customizer.withDefaults())
                 .oauth2ResourceServer((oauth2) -> oauth2.jwt(Customizer.withDefaults()))
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .exceptionHandling((exceptions) -> exceptions

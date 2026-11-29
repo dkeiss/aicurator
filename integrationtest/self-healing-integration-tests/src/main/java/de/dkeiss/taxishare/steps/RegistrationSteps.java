@@ -1,17 +1,17 @@
 package de.dkeiss.taxishare.steps;
 
-import com.github.javafaker.Faker;
+import net.datafaker.Faker;
 import de.dkeiss.taxishare.pages.RegistrationPage;
 import io.cucumber.java.en.Given;
 import io.cucumber.java.en.Then;
 import io.cucumber.java.en.When;
 
-import static org.junit.Assert.assertEquals;
+import static org.assertj.core.api.Assertions.assertThat;
 
 
 public class RegistrationSteps extends AbstractSteps {
 
-    private final Faker faker = Faker.instance();
+    private final Faker faker = new Faker();
 
     @Given("the registration page is open")
     public void theRegistrationPageIsOpen() {
@@ -29,16 +29,16 @@ public class RegistrationSteps extends AbstractSteps {
     public void theUserRegisters() {
         RegistrationPage registrationPage = getCurrentPage();
         registrationPage.register(
-                faker.name().username(),
+                faker.credentials().username(),
                 faker.internet().emailAddress(),
-                faker.internet().password());
+                faker.credentials().password());
     }
 
     @Then("the registration is successful")
     public void theRegistrationIsSuccessful() {
         RegistrationPage registrationPage = getCurrentPage();
         String registrationSuccessMessage = registrationPage.getRegistrationSuccessMessage();
-        assertEquals("User registered successfully!", registrationSuccessMessage);
+        assertThat(registrationSuccessMessage).isEqualTo("User registered successfully!");
     }
 
 }

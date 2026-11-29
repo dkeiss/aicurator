@@ -56,7 +56,8 @@ public class WebDriverConfig {
         var chromeOptions = new ChromeOptions();
         if (isHeadless()) {
             log.info("Chrome is set to headless mode");
-            chromeOptions.addArguments("--no-sandbox", "--disable-dev-shm-usage", "--headless=new", "--disable-search-engine-choice-screen");
+            chromeOptions.addArguments("--no-sandbox", "--disable-dev-shm-usage", "--headless=new", "--window-size=1920,1080",
+                    "--disable-search-engine-choice-screen");
         }
         chromeOptions.addArguments("--remote-allow-origins=*", "--disable-search-engine-choice-screen");
         capabilities.setCapability("disable-restore-session-state", true);
@@ -70,7 +71,7 @@ public class WebDriverConfig {
         var firefoxOptions = new FirefoxOptions();
         if (isHeadless()) {
             log.info("Firefox is set to headless mode");
-            firefoxOptions.addArguments("-headless");
+            firefoxOptions.addArguments("-headless", "--width=1920", "--height=1080");
         }
         capabilities.setCapability("overlappingCheckDisabled", true);
         firefoxOptions.merge(capabilities);

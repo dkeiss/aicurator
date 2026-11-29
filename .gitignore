@@ -8,3 +8,5 @@
 **/package-lock.json
 **/yarn.lock
 /app/secrets/
+/app/frontend/dist/
+/.sonar/

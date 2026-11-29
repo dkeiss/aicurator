@@ -4,20 +4,25 @@ healing process is repeatable, allowing AICurator and Healenium to be compared.
 
 # Setup
 
+Requirements: **JDK 25**, **Docker** (Docker Desktop or Docker Engine with Compose), Chrome, and Node.js >= 22.22 for
+frontend development. The Maven wrapper (`./mvnw`) brings its own Maven.
+
 To use AICurator, you need one of the following:
 
-1. **Claude 3 Key**: Set the environment variable
-   `export ANTHROPIC_KEY=your_claude_3_key`.
-2. **ChatGPT Key**: Set the environment variable
-   `export OPENAI_KEY=your_chatgpt_key`.
-2. **Mistral Key**: Set the environment variable
-   `export MISTAL_KEY=your_mistral_key`.
-3. **Local Devstral Instance**: Start Devstral via **LM-Studio** before running
-   AICurator.
+1. **Anthropic key** (default): `export ANTHROPIC_API_KEY=...` (the legacy name `ANTHROPIC_KEY` still works).
+2. **OpenAI key**: `export OPENAI_API_KEY=...` (legacy `OPENAI_KEY` / `CHATGPT_KEY`).
+3. **Mistral key**: `export MISTRAL_API_KEY=...` (legacy `MISTRAL_KEY`).
+4. **Local model**: start Codestral via **LM Studio** (`http://localhost:1234`) before running AICurator.
 
-AICurator uses **Claude 3** by default.
-Changing Default: `spring.active.profile=<llm>` to `claude3`,`chatgpt`, or `local` during for test run.
-Alternatively, modify `ChatClientConfig.java`.
+AICurator uses **Claude** (`claude-sonnet-5-5`) by default. Select another provider with
+`-Dspring.profiles.active=chatgpt|mistral|local-mistral`; the models are configured in `ChatClientConfig.java`.
+
+## Build
+
+```sh
+./mvnw clean verify                                   # backend, AICurator library (+ unit tests), test module
+(cd app/frontend && npm install && npm run build)     # React SPA (Vite)
+```
 
 ## Run the Demo Web Application
 
@@ -30,18 +35,35 @@ openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 -out app/secrets/ap
 openssl pkey -in app/secrets/app.key -pubout -out app/secrets/app.pub
 ```
 
-Start the demo from the `app` directory with `docker compose up --build`. The
-compose file mounts the key pair into the backend container. For a direct
-backend run, set `JWT_PRIVATE_KEY` and `JWT_PUBLIC_KEY` to `file:` resource
-locations for the matching key files before starting the application.
+Start the demo from the `app` directory with `docker compose up --build -d` (frontend http://localhost:3000, backend
+http://localhost:8080). If these ports are taken, override them:
+`BACKEND_PORT=18080 FRONTEND_PORT=13000 docker compose up --build -d`. The compose file mounts the key pair into the
+backend container. For a direct backend run, set `JWT_PRIVATE_KEY` and `JWT_PUBLIC_KEY` to `file:` resource
+locations for the matching key files before starting the application. For frontend development run `npm start` in
+`app/frontend` (Vite dev server on port 3000).
 
 The previously committed signing key is compromised; rotate it anywhere it was
 used. Rotating the key pair invalidates JWTs signed with the old private key.
 
 ## Run the Self-Healing Integration Tests
 
-Run `RunAll` to execute the tests. The tests will run with AICurator by default.
-To run the tests with Healenium, set `spring.active.profile=healenium`.
+With the demo running, run `RunAll` from the IDE or via Maven:
+
+```sh
+./mvnw -pl integrationtest/self-healing-integration-tests -am verify -Plive -Dheadless=true
+# non-default ports: -Dtaxi-share.url=http://localhost:18080 -Dtaxi-share.frontend.url=http://localhost:13000
+```
+
+The tests run with AICurator by default. LLM answers are cached in
+`integrationtest/self-healing-integration-tests/target/promptCache.json`; delete it (or run `clean`) to force fresh
+calls. To run the tests with Healenium, start its backend (`docker compose up -d` in
+`integrationtest/self-healing-integration-tests/infra`) and add `-Dhealing.approach=healenium`.
+Expected: AICurator passes all 11 scenarios, Healenium fails `Login (V4)` by design.
+
+## Maintenance
+
+The agent skill [project-maintenance](.claude/skills/project-maintenance/SKILL.md) describes the full update cycle
+(dependency and image bumps incl. majors, build, SonarQube, live run against the LLM).
 
 # Design of the project
 
@@ -51,7 +73,7 @@ The web application allows users to share a taxi for a specific route, simulatin
 validating it, and calculating prices for reservations. The cost of a reservation decreases as more users join the ride,
 and users get updates when the cost changes. The login and registration functionalities are fully implemented.
 The application follows a single-page application (SPA) architecture for the frontend and a RESTful backend. The
-frontend is built using React and Bootstrap, while the backend is developed using Spring Boot and includes an OAuth
+frontend is built using React, Bootstrap and Vite, while the backend is developed using Spring Boot and includes an OAuth
 server for login.
 
 ## Design Self-Healing Integration Tests

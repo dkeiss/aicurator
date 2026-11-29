@@ -37,7 +37,7 @@ export const withRegistration = (WrappedComponent) => {
         const emailValidation = {
             required: "Email is required",
             pattern: {
-                value: /^\S+@\S+$/i,
+                value: /^[^\s@]+@[^\s@]+$/,
                 message: "This is not a valid email",
             },
         };

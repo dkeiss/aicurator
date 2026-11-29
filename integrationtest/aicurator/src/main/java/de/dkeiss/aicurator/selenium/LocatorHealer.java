@@ -15,13 +15,13 @@ import org.springframework.stereotype.Component;
 import java.lang.reflect.Method;
 import java.util.Map;
 import java.util.Optional;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 @Slf4j
 @Component
 @RequiredArgsConstructor(onConstructor = @__(@Autowired))
 public class LocatorHealer {
+
+    private static final String BY_PREFIX = "By.";
 
     private final PromptClient promptClient;
     private final CodeChangeEventPublisher codeChangeEventPublisher;
@@ -54,28 +54,44 @@ public class LocatorHealer {
     }
 
     private Optional<By> constructLocator(String fixedLocator) {
-        if (fixedLocator.startsWith("By.")) {
-            fixedLocator = fixedLocator.replace("'", "\"");
-            return Optional.of(createBy(fixedLocator));
+        String trimmed = fixedLocator.trim();
+        if (trimmed.startsWith(BY_PREFIX)) {
+            return Optional.of(createBy(trimmed));
         }
         return Optional.empty();
     }
 
+    /**
+     * Parses {@code By.<method>(<quote>value<quote>)}. The outer quote (single or double) delimits the value, so
+     * XPath/CSS values may contain the other quote type and even the same one (e.g. {@code //button[@class="x"]}).
+     * LLMs sometimes drop the quotes entirely ({@code By.xpath(//form//button)}); the bare value is accepted as well.
+     * Plain string handling instead of a regex: the value is arbitrary LLM output (no backtracking risk).
+     */
     @SneakyThrows
     public By createBy(String byString) {
-        String regex = "By\\.(\\w+)\\(\"([^\"]*)\"\\)";
-        Pattern pattern = Pattern.compile(regex);
-        Matcher matcher = pattern.matcher(byString);
-
-        if (matcher.find()) {
-            String methodName = matcher.group(1);
-            String value = matcher.group(2);
-
-            Method method = By.class.getMethod(methodName, String.class);
-            return (By) method.invoke(null, value);
+        String locator = byString.trim();
+        int open = locator.indexOf('(');
+        if (!locator.startsWith(BY_PREFIX) || open < 0 || !locator.endsWith(")")) {
+            throw new IllegalArgumentException("Invalid By string: " + byString);
+        }
+        String methodName = locator.substring(BY_PREFIX.length(), open).trim();
+        String value = unquote(locator.substring(open + 1, locator.length() - 1).trim());
+        if (methodName.isEmpty() || value.isEmpty()) {
+            throw new IllegalArgumentException("Invalid By string: " + byString);
         }
 
-        throw new IllegalArgumentException("Invalid By string: " + byString);
+        Method method = By.class.getMethod(methodName, String.class);
+        return (By) method.invoke(null, value);
+    }
+
+    private static String unquote(String value) {
+        if (value.length() >= 2) {
+            char first = value.charAt(0);
+            if ((first == '"' || first == '\'') && value.charAt(value.length() - 1) == first) {
+                return value.substring(1, value.length() - 1);
+            }
+        }
+        return value;
     }
 
 }

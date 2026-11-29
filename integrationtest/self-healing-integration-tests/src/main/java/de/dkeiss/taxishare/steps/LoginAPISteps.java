@@ -3,8 +3,6 @@ package de.dkeiss.taxishare.steps;
 import de.dkeiss.taxishare.steps.dto.LoginJwtResponse;
 import de.dkeiss.taxishare.store.User;
 import io.cucumber.java.en.Given;
-import io.restassured.RestAssured;
-import io.restassured.http.ContentType;
 import io.restassured.response.Response;
 import lombok.AllArgsConstructor;
 
@@ -21,9 +19,7 @@ public class LoginAPISteps extends AbstractSteps {
 
     private void loginViaAPI() {
         User user = scenarioStore.getUser();
-        Response response = RestAssured.given()
-                .log().all()
-                .contentType(ContentType.JSON)
+        Response response = createRequest()
                 .body(user)
                 .when()
                 .post("/api/auth/login")

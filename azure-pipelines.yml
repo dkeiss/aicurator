@@ -21,9 +21,17 @@ stages:
       vmImage: ubuntu-latest
     steps:
     - task: Docker@2
-      displayName: Build an image
+      displayName: Build backend image
       inputs:
         command: build
         dockerfile: '$(Build.SourcesDirectory)/app/backend/Dockerfile'
+        tags: |
+          $(tag)
+    - task: Docker@2
+      displayName: Build frontend image
+      inputs:
+        command: build
+        dockerfile: '$(Build.SourcesDirectory)/app/frontend/Dockerfile'
+        buildContext: '$(Build.SourcesDirectory)/app/frontend'
         tags: |
           $(tag)

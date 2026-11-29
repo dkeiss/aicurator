@@ -3,6 +3,14 @@
 	xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
 	<modelVersion>4.0.0</modelVersion>
 
+	<!-- Same Boot parent as AICurator: aligns Spring, Jackson, Groovy and JUnit across the whole test classpath. -->
+	<parent>
+		<groupId>org.springframework.boot</groupId>
+		<artifactId>spring-boot-starter-parent</artifactId>
+		<version>4.2.0</version>
+		<relativePath/>
+	</parent>
+
 	<groupId>io.tpd</groupId>
 	<artifactId>self-healing-integration-tests</artifactId>
 	<version>1.0-SNAPSHOT</version>
@@ -14,15 +22,24 @@
 	<properties>
 		<project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
 		<project.reporting.outputEncoding>UTF-8</project.reporting.outputEncoding>
-		<java.version>21</java.version>
-		<maven-compiler-plugin.version>3.14.1</maven-compiler-plugin.version>
+		<java.version>25</java.version>
+		<maven-compiler-plugin.version>3.16.0</maven-compiler-plugin.version>
+		<!-- overrides the Boot-managed Selenium BOM (otherwise selenium-java and its modules diverge) -->
+		<selenium.version>4.54.0</selenium.version>
 
 		<aicurator.version>1.0-SNAPSHOT</aicurator.version>
-		<webdrivermanager.version>6.3.3</webdrivermanager.version>
-		<restassured.version>6.0.0</restassured.version>
-		<javafaker.version>1.0.2</javafaker.version>
-		<healenium-web.version>3.5.7</healenium-web.version>
+		<webdrivermanager.version>6.4.0</webdrivermanager.version>
+		<restassured.version>7.0.0</restassured.version>
+		<datafaker.version>3.0.0</datafaker.version>
+		<lombok.version>1.18.48</lombok.version>
+		<maven-surefire-plugin.version>3.6.1</maven-surefire-plugin.version>
+		<healenium-web.version>3.7.0</healenium-web.version>
 		<github-api.version>1.330</github-api.version>
+
+		<!-- This module IS the test suite (in src/main because AICurator reads the page/step sources from there):
+		     SonarQube analyses it with the test-code rules. -->
+		<sonar.sources>pom.xml</sonar.sources>
+		<sonar.tests>src/main/java</sonar.tests>
 	</properties>
 
 	<dependencies>
@@ -42,9 +59,15 @@
 			<version>${restassured.version}</version>
 		</dependency>
 		<dependency>
-			<groupId>com.github.javafaker</groupId>
-			<artifactId>javafaker</artifactId>
-			<version>${javafaker.version}</version>
+			<!-- REST Assured 7 ships the GPath engine separately; without it every body("path", ...) check fails -->
+			<groupId>io.rest-assured</groupId>
+			<artifactId>json-path-gpath</artifactId>
+			<version>${restassured.version}</version>
+		</dependency>
+		<dependency>
+			<groupId>net.datafaker</groupId>
+			<artifactId>datafaker</artifactId>
+			<version>${datafaker.version}</version>
 		</dependency>
 		<dependency>
 			<groupId>com.epam.healenium</groupId>
@@ -65,12 +88,51 @@
 				<artifactId>maven-compiler-plugin</artifactId>
 				<version>${maven-compiler-plugin.version}</version>
 				<configuration>
-					<source>${java.version}</source>
-					<target>${java.version}</target>
+					<release>${java.version}</release>
+					<!-- JDK 23+ no longer runs annotation processors implicitly: Lombok must be declared. -->
+					<annotationProcessorPaths>
+						<path>
+							<groupId>org.projectlombok</groupId>
+							<artifactId>lombok</artifactId>
+							<version>${lombok.version}</version>
+						</path>
+					</annotationProcessorPaths>
 				</configuration>
+			</plugin>
+			<plugin>
+				<groupId>org.apache.maven.plugins</groupId>
+				<artifactId>maven-surefire-plugin</artifactId>
+				<version>${maven-surefire-plugin.version}</version>
 			</plugin>
 		</plugins>
 	</build>
+
+	<profiles>
+		<!--
+		  Live run against the running demo stack (app/docker-compose.yml): the Cucumber suite lives in src/main
+		  (AICurator reads the page/step sources from src/main/java), so surefire scans target/classes and runs
+		  RunAll. Usage: ./mvnw -pl integrationtest/self-healing-integration-tests -am verify -Plive
+		  [-Dspring.profiles.active=claude|chatgpt|mistral] [-Dhealing.approach=aicurator|healenium] [-Dheadless=true]
+		-->
+		<profile>
+			<id>live</id>
+			<build>
+				<plugins>
+					<plugin>
+						<groupId>org.apache.maven.plugins</groupId>
+						<artifactId>maven-surefire-plugin</artifactId>
+						<configuration>
+							<testClassesDirectory>${project.build.outputDirectory}</testClassesDirectory>
+							<includes>
+								<include>**/RunAll.java</include>
+							</includes>
+							<failIfNoTests>true</failIfNoTests>
+						</configuration>
+					</plugin>
+				</plugins>
+			</build>
+		</profile>
+	</profiles>
 	<repositories>
 		<repository>
 			<id>maven_central</id>

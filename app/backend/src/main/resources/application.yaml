@@ -1,9 +1,11 @@
 spring:
   datasource:
-      url: jdbc:h2:~/taxishare;AUTO_SERVER=TRUE
-      driverClassName: org.h2.Driver
-      username: user
-      password: password
+    # In-memory: the schema is recreated on every start anyway (ddl-auto: create), and a file database would break
+    # on every H2 major (file format) upgrade.
+    url: jdbc:h2:mem:taxishare;DB_CLOSE_DELAY=-1
+    driverClassName: org.h2.Driver
+    username: user
+    password: password
   jpa:
     hibernate:
       ddl-auto: create
@@ -12,3 +14,7 @@ spring:
 jwt:
   private.key: ${JWT_PRIVATE_KEY}
   public.key: ${JWT_PUBLIC_KEY}
+
+cors:
+  # Comma-separated list of frontend origins (docker-compose sets it from FRONTEND_PORT).
+  allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:3000}
